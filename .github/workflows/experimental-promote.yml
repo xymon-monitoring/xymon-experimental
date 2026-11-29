@@ -82,11 +82,11 @@ jobs:
             # from main, the commit this workflow itself runs from.
             gh api "repos/$REPO/contents/scripts/start-lanes.sh?ref=$GITHUB_SHA" \
               -H 'Accept: application/vnd.github.raw' > ../start-lanes.sh
-            # The newest milestone's lanes run every release, the others'
-            # the newest (scripts/start-lanes.sh says why): with one milestone
-            # open, this one is both.
-            newest=$(gh api "repos/$REPO/branches" --paginate -q '.[].name' | sed -n 's|^candidate/||p' | sort -V | tail -1)
-            pol=newest; [ "$m" != "$newest" ] || pol=all
+            # A promotion is a daytime event, so its lanes run the newest
+            # release of each family (16, scripts/start-lanes.sh). The full
+            # 47-release sweep starts at night only, on the lowest open
+            # milestone (experimental-lanes.yml).
+            pol=newest
             bash ../start-lanes.sh "$REPO" "$m" "$pol"
             echo "lanes started on experimental/$m (releases: $pol)" >> "$GITHUB_STEP_SUMMARY"
           fi

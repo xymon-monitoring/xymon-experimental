@@ -125,10 +125,12 @@ jobs:
             echo "night chain: nothing to start ($busy lane runs not completed)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          # Every release on the newest milestone, the newest release on the
-          # others (scripts/start-lanes.sh).
-          newest=$(gh api "repos/$REPO/branches" --paginate -q '.[].name' | sed -n 's|^experimental/||p' | sort -V | tail -1)
-          pol=newest; [ "$ms" != "$newest" ] || pol=all
+          # Every release on the lowest open milestone -- the one that ships
+          # next -- and the newest release of each family on the others
+          # (scripts/start-lanes.sh). This night run is the only place the full
+          # 47-release sweep starts; promotions and manual runs stay on 16.
+          lowest=$(gh api "repos/$REPO/branches" --paginate -q '.[].name' | sed -n 's|^experimental/||p' | sort -V | head -1)
+          pol=newest; [ "$ms" != "$lowest" ] || pol=all
           scripts/start-lanes.sh "$REPO" "$ms" "$pol"
           echo "night chain: lanes started on experimental/$ms (releases: $pol)" >> "$GITHUB_STEP_SUMMARY"
 

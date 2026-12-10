@@ -386,7 +386,7 @@ xymon_lib() {
 # With XYMON_LIBDIR set, the archives come from another build, which is not
 # make's to rebuild: each must be there, or the test skips.
 build_xymon_libs() {
-	local root=$1 log=$2 a
+	local root=$1 log=$2 a tok defines=
 	shift 2
 	if [ -n "${XYMON_LIBDIR:-}" ]; then
 		for a in "$@"; do
@@ -395,7 +395,19 @@ build_xymon_libs() {
 		return 0
 	fi
 	require_gnu_make
-	"$XYMON_MAKE" -C "$root/lib" "$@" >"$log" 2>&1 \
+	# Build each object the way the configured tree does, by carrying its
+	# CLIENTONLY/LOCALCLIENT defines -- the ones xymon_cflags() hands a
+	# harness, here for the archive. lib/loadalerts.h includes <pcre2.h> only
+	# for a server or localclient build, so on a client tree acklog.o would,
+	# without them, ask for a header the client build never needs and break
+	# where PCRE is not installed. PCREINCDIR is carried too, for a tree whose
+	# PCRE lives under a prefix.
+	for tok in $(xymon_cflags "$root"); do
+		case $tok in -DCLIENTONLY|-DCLIENTONLY=*|-DLOCALCLIENT|-DLOCALCLIENT=*) defines="$defines $tok" ;; esac
+	done
+	"$XYMON_MAKE" -C "$root/lib" \
+		CPPFLAGS="${CPPFLAGS:-}$defines" PCREINCDIR="$(pcre_cflags "$root")" \
+		"$@" >"$log" 2>&1 \
 		|| { cat "$log" >&2; fail "cannot build $*"; }
 }
 

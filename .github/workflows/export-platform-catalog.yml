@@ -1,0 +1,48 @@
+name: Export platform catalog
+
+on:
+  workflow_dispatch:
+    inputs:
+      refresh_container_manifests:
+        description: Refresh cached container manifest metadata from Docker Hub
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Export discovered platform catalog
+        run: |
+          args=()
+          if [ "${{ inputs.refresh_container_manifests }}" = "true" ]; then
+            args+=(--refresh-container-manifests)
+          fi
+          python .github/scripts/export-platform-catalog.py "${args[@]}"
+
+      # A refreshed catalog that drops a release some lane file still names
+      # would stop that family's lanes, the next time they run. Stop here
+      # instead, before anything is committed: run this export locally, list
+      # what the catalog selects in the lane files it names, regenerate
+      # ci/run/ref/preferred-platforms.yml, and commit them together.
+      - name: Check every lane names a platform the catalog has
+        run: python ci/run/ref/check-lanes-in-catalog.py
+
+      - name: Commit catalog artifacts
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add .github/data/platform-releases-discovered.yml .github/data/platform-availability.yml .github/data/docker-availability-raw.yml
+          if git diff --staged --quiet; then
+            echo "No catalog updates"
+            exit 0
+          fi
+          git commit -m 'Refresh discovered platform catalog'
+          git push

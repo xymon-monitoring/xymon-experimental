@@ -5,8 +5,13 @@
 #
 # POLICY is which releases of each family run:
 #   newest  one lane per family, its newest release: 16 lanes. The default,
-#           and what the promotion and the chain start.
-#   all     every release: 47 lanes. What a preview starts.
+#           as a start by hand is the short check, and what the promotion
+#           and the day chain start.
+#   ends    the newest release of each family and the oldest it lists:
+#           29 lanes. Breakage shows at the edges, a new compiler or tool at
+#           one end, a missing function or flag at the other.
+#   all     every release: 47 lanes. What a preview and the night chain
+#           start: scheduled, they can take the long run.
 # A family's lanes differ by release (FreeBSD 14.3 to 15.1, five of them); a
 # change is usually checked well enough on one, and a preview, which is what
 # gets published, is checked on all.
@@ -20,8 +25,8 @@
 set -euo pipefail
 repo=$1 ms=$2 policy=${3:-newest}
 case "$policy" in
-newest|all) ;;
-*) echo "usage: start-lanes.sh REPO MILESTONE [newest|all]" >&2; exit 2 ;;
+newest|ends|all) ;;
+*) echo "usage: start-lanes.sh REPO MILESTONE [newest|ends|all]" >&2; exit 2 ;;
 esac
 workflow=pipeline-select-run-lanes.yml
 
@@ -33,7 +38,9 @@ gh run list -R "$repo" --workflow "$workflow" -L 100 --json databaseId,status,he
 # start FAMILY ARCH. The workflow is the one on the branch, from
 # cmake/bootstrap as it was when the branch was built: one older than
 # release_policy refuses the input, and is then started without it, which
-# runs every release as before.
+# runs every release as before; one older than ends refuses that value, and
+# is started on the newest release instead, the short check, rather than on
+# every release.
 start() {
 	local err
 	if err=$(gh workflow run "$workflow" -R "$repo" --ref "experimental/$ms" \
@@ -46,6 +53,12 @@ start() {
 		echo "experimental/$ms: its lane workflow has no release_policy; $1 runs every release" >&2
 		gh workflow run "$workflow" -R "$repo" --ref "experimental/$ms" \
 			-f family="$1" -f arch="$2" -f variant=server -f verify_depth=test
+		;;
+	*"'ends'"*"not in the list of allowed values"*)
+		echo "experimental/$ms: its lane workflow has no release policy ends; $1 runs its newest release" >&2
+		gh workflow run "$workflow" -R "$repo" --ref "experimental/$ms" \
+			-f family="$1" -f arch="$2" -f variant=server -f verify_depth=test \
+			-f release_policy=newest
 		;;
 	*) printf '%s\n' "$err" >&2; return 1 ;;
 	esac

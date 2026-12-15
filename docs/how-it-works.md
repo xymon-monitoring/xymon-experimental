@@ -102,16 +102,20 @@ are all there is.
 
 A family is several releases -- FreeBSD 14.3 to 15.1, five of them -- and the
 server lanes of the sixteen families are 47 VMs, each installing Xymon and
-running its test suite. The promotion and the chain start the lanes on the
+running its test suite. The promotion and the day chain start the lanes on the
 newest release of each family only, 16 lanes: a change is usually checked well
 enough on one release, and the oldest milestone's lanes start each time its
-branch moves, several times on a busy day. Two things still run every
-release: the newest milestone's lanes, since its weekly preview is published
-from them, and the lanes a preview starts. Only runs on every release count
-towards publishing a preview (`scripts/full-lane-runs.sh`); a run on the
-newest releases says so in its name. `scripts/start-lanes.sh` starts them all,
-`tests/start-lanes.sh` pins it, and `start-lanes.sh REPO MILESTONE all` runs
-every release on a milestone by hand.
+branch moves, several times on a busy day. Every release runs where the time
+is there to spend: the night chain, which is scheduled, on every milestone;
+the newest milestone's lanes by day, since its weekly preview is published
+from them; and the lanes a preview starts. A start by hand is the short check:
+`start-lanes.sh REPO MILESTONE` runs the newest release, 16 lanes; `ends`
+asks for the newest and the oldest release each family lists, 29 lanes, and
+`all` for every release. Only
+runs on every release count towards publishing a preview
+(`scripts/full-lane-runs.sh`); a run on some releases says so in its name,
+"(newest)" or "(ends)". `scripts/start-lanes.sh` starts them all and
+`tests/start-lanes.sh` pins it.
 
 Lanes still running on the oldest milestone are cancelled as soon as a
 candidate with different code is pushed: they test code about to be replaced,
